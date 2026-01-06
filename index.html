@@ -1,284 +1,180 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Hand Gesture Game</title>
-    
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-
-    <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #1e1e2e;
-            color: white;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-            overflow: hidden;
-        }
-
-        h1 { margin-bottom: 10px; }
-
-        .game-container {
-            position: relative;
-            border: 4px solid #00d4ff;
-            border-radius: 10px;
-            overflow: hidden;
-            box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
-        }
-
-        /* Mirror the video so it feels natural */
-        video, canvas {
-            transform: scaleX(-1); 
-            display: block;
-        }
-
-        .overlay {
-            position: absolute;
-            top: 20px;
-            left: 0;
-            width: 100%;
-            text-align: center;
-            pointer-events: none;
-            z-index: 10;
-            /* Un-mirror text so it is readable */
-            transform: scaleX(-1); 
-        }
-
-        #status-text {
-            font-size: 2.5rem;
-            font-weight: bold;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
-            background-color: rgba(0, 0, 0, 0.5);
-            padding: 10px 20px;
-            border-radius: 8px;
-            display: inline-block;
-        }
-
-        .score-board {
-            margin-top: 15px;
-            display: flex;
-            gap: 20px;
-            font-size: 1.2rem;
-        }
-
-        .badge {
-            background: #333;
-            padding: 5px 15px;
-            border-radius: 20px;
-            border: 1px solid #555;
-        }
-
-        .loading {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 1.5rem;
-            color: #00d4ff;
-        }
-    </style>
+  <meta charset="utf-8">
+  <title>Asta's Doctor Strange Hand Shield</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  
+  <style>
+    body {
+      background-color: #1e1e1e;
+      color: white;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      position: relative; /* This allows us to stack the canvas on top of the video */
+      width: 640px;
+      height: 480px;
+      border: 2px solid #00ffcc;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    /* Hide the raw video, we only want to see the canvas result */
+    .input_video {
+      display: none;
+    }
+    /* The canvas where we draw the magic */
+    .output_canvas {
+      width: 100%;
+      height: 100%;
+      /* Mirror the canvas so it feels natural */
+      transform: scaleX(-1); 
+    }
+  </style>
 </head>
 <body>
 
-    <h1>Rock, Paper, Scissors AI</h1>
+  <h1>Doctor Strange Hand Shield</h1>
+  <p>Show your palm to the camera!</p>
 
-    <div class="game-container">
-        <video class="input_video" style="display:none"></video>
-        <canvas class="output_canvas" width="640" height="480"></canvas>
-        
-        <div class="loading" id="loader">Loading AI Model...</div>
+  <div class="container">
+    <video class="input_video"></video>
+    <canvas class="output_canvas" width="640" height="480"></canvas>
+  </div>
 
-        <div class="overlay">
-            <div id="status-text">Waiting for Hand...</div>
-        </div>
-    </div>
+  <script>
+    // --- 1. Setup Variables ---
+    const videoElement = document.getElementsByClassName('input_video')[0];
+    const canvasElement = document.getElementsByClassName('output_canvas')[0];
+    const ctx = canvasElement.getContext('2d');
+    
+    // We need a variable to track rotation for the animation
+    let rotationAngle = 0;
 
-    <div class="score-board">
-        <div class="badge">You: <span id="player-score">0</span></div>
-        <div class="badge">Computer: <span id="computer-score">0</span></div>
-    </div>
+    // --- 2. The Doctor Strange Shield Drawing Function ---
+    function drawShield(ctx, x, y, radius) {
+      const color = "rgba(255, 165, 0, 0.8)"; // Transparent Orange
+      const lineWidth = 3;
 
-    <script>
-        const videoElement = document.getElementsByClassName('input_video')[0];
-        const canvasElement = document.getElementsByClassName('output_canvas')[0];
-        const canvasCtx = canvasElement.getContext('2d');
-        const statusText = document.getElementById('status-text');
-        const loader = document.getElementById('loader');
-        
-        let playerScore = 0;
-        let computerScore = 0;
+      ctx.save(); // Save current drawing state
+      
+      // Move the "pen" to the center of the palm
+      ctx.translate(x, y);
+      
+      // Rotate the whole context to make the shield spin
+      ctx.rotate((rotationAngle * Math.PI) / 180);
 
-        // Game State Variables
-        let gameState = 'waiting'; // waiting, countdown, result
-        let timer = 0;
-        let lastGesture = 'None';
-        let gestureFrameCount = 0; // To stabilize detection
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
 
-        // Setup MediaPipe Hands
-        const hands = new Hands({locateFile: (file) => {
-            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
-        }});
+      // Draw Outer Circle
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+      ctx.stroke();
 
-        hands.setOptions({
-            maxNumHands: 1,
-            modelComplexity: 1,
-            minDetectionConfidence: 0.5,
-            minTrackingConfidence: 0.5
-        });
+      // Draw Inner Circle
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.7, 0, 2 * Math.PI);
+      ctx.stroke();
 
-        hands.onResults(onResults);
+      // Draw the Square (Rotated inside)
+      // We draw a square centered at (0,0)
+      const size = radius * 0.55;
+      ctx.strokeRect(-size, -size, size * 2, size * 2);
+      
+      // Draw a second rotated square for the "Mandala" look
+      ctx.rotate(Math.PI / 4); // Rotate 45 degrees
+      ctx.strokeRect(-size, -size, size * 2, size * 2);
 
-        // Setup Camera
-        const camera = new Camera(videoElement, {
-            onFrame: async () => {
-                await hands.send({image: videoElement});
-            },
-            width: 640,
-            height: 480
-        });
-        camera.start();
+      // Glowing Center
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, 2 * Math.PI);
+      ctx.fill();
 
-        // Main Loop
-        function onResults(results) {
-            // Hide loader once we have first frame
-            loader.style.display = 'none';
+      ctx.restore(); // Restore state so other drawings aren't rotated
+    }
 
-            // Draw Video Background
-            canvasCtx.save();
-            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
-            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+    // --- 3. Processing Results from MediaPipe ---
+    function onResults(results) {
+      // Clear the canvas to draw the new frame
+      ctx.save();
+      ctx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+      
+      // Draw the camera image first
+      ctx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
 
-            let detectedGesture = "None";
+      if (results.multiHandLandmarks) {
+        for (const landmarks of results.multiHandLandmarks) {
+          
+          // --- Logic A: The Green Square (Bounding Box) ---
+          let xList = [];
+          let yList = [];
+          
+          // Collect all x and y coordinates
+          for (let i = 0; i < landmarks.length; i++) {
+            xList.push(landmarks[i].x * canvasElement.width);
+            yList.push(landmarks[i].y * canvasElement.height);
+          }
+          
+          let minX = Math.min(...xList) - 20; // Add padding
+          let maxX = Math.max(...xList) + 20;
+          let minY = Math.min(...yList) - 20;
+          let maxY = Math.max(...yList) + 20;
+          
+          // Draw the Green Box
+          ctx.strokeStyle = "#00FF00";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(minX, minY, (maxX - minX), (maxY - minY));
 
-            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-                const landmarks = results.multiHandLandmarks[0];
-                
-                // Draw Skeleton
-                drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#00FF00', lineWidth: 5});
-                drawLandmarks(canvasCtx, landmarks, {color: '#FF0000', lineWidth: 2});
+          // --- Logic B: The Shield ---
+          // Landmark 9 is the middle finger knuckle (Palm Center)
+          const palmX = landmarks[9].x * canvasElement.width;
+          const palmY = landmarks[9].y * canvasElement.height;
 
-                // Detect Gesture
-                detectedGesture = classifyGesture(landmarks);
-            }
-
-            canvasCtx.restore();
-
-            // Run Game Logic
-            handleGameLogic(detectedGesture);
+          // Call our shield function
+          drawShield(ctx, palmX, palmY, 80);
         }
+      }
+      
+      // Increment rotation for the next frame
+      rotationAngle += 2;
+      ctx.restore();
+    }
 
-        // --- Gesture Classification Logic ---
-        function classifyGesture(landmarks) {
-            // Finger Tips Indices: Thumb=4, Index=8, Middle=12, Ring=16, Pinky=20
-            // Finger Pip Indices (Knuckles): Index=6, Middle=10, Ring=14, Pinky=18
+    // --- 4. Initialize MediaPipe Hands ---
+    const hands = new Hands({locateFile: (file) => {
+      return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+    }});
+    
+    hands.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+    
+    hands.onResults(onResults);
 
-            // 1. Check which fingers are extended
-            const indexUp = landmarks[8].y < landmarks[6].y;
-            const middleUp = landmarks[12].y < landmarks[10].y;
-            const ringUp = landmarks[16].y < landmarks[14].y;
-            const pinkyUp = landmarks[20].y < landmarks[18].y;
-            
-            // Thumb is tricky (moves horizontally). 
-            // Simple check: is tip further out than knuckle relative to x-axis
-            // We'll skip thumb for basic RPS logic to be more robust, relying on the 4 fingers.
+    // --- 5. Start the Camera ---
+    const camera = new Camera(videoElement, {
+      onFrame: async () => {
+        await hands.send({image: videoElement});
+      },
+      width: 640,
+      height: 480
+    });
+    camera.start();
+  </script>
 
-            let fingersUpCount = 0;
-            if(indexUp) fingersUpCount++;
-            if(middleUp) fingersUpCount++;
-            if(ringUp) fingersUpCount++;
-            if(pinkyUp) fingersUpCount++;
-
-            if (fingersUpCount === 0) return "Rock";
-            if (fingersUpCount === 4) return "Paper";
-            if (fingersUpCount === 2 && indexUp && middleUp) return "Scissors";
-            
-            return "Unknown";
-        }
-
-        // --- Game State Machine ---
-        let countdownValue = 3;
-        let lastTime = Date.now();
-
-        function handleGameLogic(gesture) {
-            const now = Date.now();
-
-            if (gameState === 'waiting') {
-                if (gesture !== "None" && gesture !== "Unknown") {
-                    // If user holds a hand up, start countdown
-                    statusText.innerText = "Get Ready...";
-                    statusText.style.backgroundColor = "rgba(0,0,0,0.5)";
-                    gameState = 'countdown';
-                    countdownValue = 3;
-                    lastTime = now;
-                } else {
-                    statusText.innerText = "Show Hand to Start";
-                }
-            } 
-            else if (gameState === 'countdown') {
-                statusText.innerText = countdownValue;
-                
-                // 1 second tick
-                if (now - lastTime > 1000) {
-                    countdownValue--;
-                    lastTime = now;
-                    if (countdownValue === 0) {
-                        gameState = 'judge';
-                    }
-                }
-            } 
-            else if (gameState === 'judge') {
-                // Determine Winner
-                const computerChoices = ['Rock', 'Paper', 'Scissors'];
-                const compMove = computerChoices[Math.floor(Math.random() * computerChoices.length)];
-                
-                let result = "";
-
-                // If user dropped hand at the last second
-                if (gesture === "None" || gesture === "Unknown") {
-                    result = "No Hand Detected!";
-                } else {
-                    if (gesture === compMove) {
-                        result = "It's a Tie!";
-                        statusText.style.backgroundColor = "#ffa500";
-                    } else if (
-                        (gesture === "Rock" && compMove === "Scissors") ||
-                        (gesture === "Paper" && compMove === "Rock") ||
-                        (gesture === "Scissors" && compMove === "Paper")
-                    ) {
-                        result = "You Win!";
-                        playerScore++;
-                        statusText.style.backgroundColor = "#00FF00";
-                    } else {
-                        result = "You Lose!";
-                        computerScore++;
-                        statusText.style.backgroundColor = "#FF0000";
-                    }
-                }
-
-                document.getElementById('player-score').innerText = playerScore;
-                document.getElementById('computer-score').innerText = computerScore;
-                
-                statusText.innerText = `You: ${gesture} vs AI: ${compMove}\n${result}`;
-                
-                gameState = 'result';
-                lastTime = now;
-            } 
-            else if (gameState === 'result') {
-                // Wait 3 seconds then restart
-                if (now - lastTime > 3000) {
-                    gameState = 'waiting';
-                    statusText.style.backgroundColor = "rgba(0,0,0,0.5)";
-                }
-            }
-        }
-    </script>
 </body>
 </html>
+
